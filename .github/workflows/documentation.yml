@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    tags: ['v*']
 
 concurrency:
   group: ${{ github.workflow }}
@@ -21,18 +22,26 @@ jobs:
     steps:
       - name: Checkout actions
         uses: actions/checkout@v4
+        with:
+          # Full history + tags so every released version can be rebuilt.
+          fetch-depth: 0
 
       - name: Install packages
-        run: pip install mkdocs-mermaid2-plugin mkdocs --break-system-packages
+        run: pip install -r doc/requirements.txt --break-system-packages
         shell: bash
 
-      - name: Build documentation
-        run:  mkdocs build -f doc/mkdocs.yml
+      # Builds the main docs once (single version) and rebuilds the API
+      # reference for every qualifying release tag (>= the script's minimum
+      # version) plus the current branch as "dev", laid out under
+      # ./public/api-reference. No gh-pages branch is pushed; the result is
+      # published through the GitHub Actions Pages deploy below.
+      - name: Build versioned documentation
+        run: python doc/build_versioned_docs.py --output public
         shell: bash
 
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: doc/site
+          path: public
 
       - name: Deploy to GitHub Pages
         id: deployment
